@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:,">
+<title>天选猫 Live2D</title>
+<style>
+  :root{
+    --bg:#fff6df; --bg2:#ffe9bd; --ink:#5b3a12; --muted:#9a743f;
+    --card:rgba(255,252,244,.82); --line:rgba(180,120,40,.22);
+    --accent:#f2a81d; --accent2:#58b368; --pink:#ff9eb5;
+    --stage1:#fff3d6; --stage2:#ffd98f; --floor:#f6c66b;
+    --shadow:0 18px 44px rgba(150,90,10,.20);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1d1710; --bg2:#2b2013; --ink:#ffe9c4; --muted:#c9a86a;
+      --card:rgba(43,32,19,.85); --line:rgba(255,200,110,.20);
+      --stage1:#33260f; --stage2:#4a3517; --floor:#5d421e;
+      --shadow:0 18px 44px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--ink);
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    background:linear-gradient(160deg,var(--bg),var(--bg2));
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    overflow-x:hidden;
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:14px 14px 18px;display:flex;flex-direction:column;gap:12px;min-height:100dvh}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .title{display:flex;align-items:center;gap:10px;min-width:0}
+  .title h1{font-size:clamp(20px,5vw,28px);margin:0;letter-spacing:.02em;white-space:nowrap}
+  .title p{margin:2px 0 0;color:var(--muted);font-size:13px}
+  .badge{background:var(--accent);color:#fff;font-weight:700;font-size:12px;padding:4px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(242,168,29,.45)}
+  .affection{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;white-space:nowrap}
+  .affection .heart{color:#ff5d7e;font-size:16px;display:inline-block}
+  .affection.pop .heart{animation:pop .45s ease}
+  @keyframes pop{40%{transform:scale(1.55) rotate(-10deg)}}
+
+  .stage{
+    position:relative;flex:1;min-height:430px;border-radius:28px;overflow:hidden;
+    background:radial-gradient(120% 90% at 50% 0%,var(--stage1),var(--stage2));
+    border:1px solid var(--line);box-shadow:var(--shadow);
+    touch-action:none;cursor:pointer;user-select:none;-webkit-user-select:none;
+  }
+  .stage svg.cat{position:absolute;inset:0;width:100%;height:100%}
+  .hint{
+    position:absolute;left:50%;bottom:12px;transform:translateX(-50%);
+    background:rgba(0,0,0,.28);color:#fff;font-size:12.5px;padding:6px 14px;border-radius:999px;
+    pointer-events:none;white-space:nowrap;backdrop-filter:blur(4px);transition:opacity .6s;
+  }
+  .bubble{
+    position:absolute;top:16px;left:50%;transform:translateX(-50%) rotate(-1.5deg);
+    background:#fffdf7;color:#5b3a12;font-weight:700;font-size:clamp(15px,4vw,19px);
+    padding:10px 18px;border-radius:20px;box-shadow:0 8px 22px rgba(150,90,10,.25);
+    max-width:86%;text-align:center;pointer-events:none;z-index:5;
+    transition:transform .25s cubic-bezier(.34,1.56,.64,1);
+  }
+  .bubble::after{content:"";position:absolute;left:50%;bottom:-9px;transform:translateX(-50%);
+    border:10px solid transparent;border-top-color:#fffdf7;border-bottom:0}
+  .bubble.boing{transform:translateX(-50%) rotate(1.5deg) scale(1.07)}
+  .particle{position:absolute;pointer-events:none;z-index:6;font-size:22px;animation:floatUp 1.15s ease-out forwards}
+  @keyframes floatUp{to{transform:translateY(-110px) rotate(24deg) scale(1.25);opacity:0}}
+  .fish{position:absolute;z-index:6;font-size:34px;pointer-events:none;transition:all .55s cubic-bezier(.5,-0.2,.6,1)}
+  .wand{position:absolute;z-index:6;pointer-events:none;font-size:30px;transform:translate(-50%,-80%);display:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.25))}
+  .stage.wand-on .wand{display:block}
+  .stage.wand-on{cursor:none}
+
+  .controls{display:flex;flex-wrap:wrap;gap:9px;justify-content:center}
+  button{
+    font:inherit;font-weight:700;font-size:15px;color:var(--ink);
+    background:var(--card);border:1.5px solid var(--line);border-radius:999px;
+    padding:11px 18px;min-height:46px;cursor:pointer;
+    box-shadow:0 4px 14px rgba(150,90,10,.12);
+    transition:transform .15s,background .15s,border-color .15s;
+  }
+  button:hover{transform:translateY(-2px);border-color:var(--accent)}
+  button:active{transform:scale(.94)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.on{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  .foot{text-align:center;color:var(--muted);font-size:12.5px;margin:0}
+  @media (max-width:560px){
+    .wrap{padding:10px 10px 14px;gap:10px}
+    .stage{min-height:400px;border-radius:22px}
+    button{padding:10px 14px;font-size:14px}
+    .title p{display:none}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .particle,.affection.pop .heart{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="title">
+      <div>
+        <h1>🐱 天选猫</h1>
+        <p>天选之子的猫猫形态 · 会追着你的手指看</p>
+      </div>
+      <span class="badge">LIVE 2D</span>
+    </div>
+    <div class="affection" id="affection" aria-label="亲密度"><span class="heart">♥</span><span id="affNum">0</span></div>
+  </header>
+
+  <div class="stage" id="stage" role="img" aria-label="一只黄色的天选猫，会跟着手指或鼠标动">
+    <div class="bubble" id="bubble">你好呀，我是天选猫喵！把手指放过来试试～</div>
+    <div class="wand" id="wand">🪶</div>
+
+    <svg class="cat" id="catSvg" viewBox="0 0 600 640" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <defs>
+        <radialGradient id="fur" cx="50%" cy="38%" r="75%">
+          <stop offset="0%" stop-color="#ffd968"/>
+          <stop offset="70%" stop-color="#f7b733"/>
+          <stop offset="100%" stop-color="#eda51f"/>
+        </radialGradient>
+        <radialGradient id="cream" cx="50%" cy="40%" r="70%">
+          <stop offset="0%" stop-color="#fff8e6"/>
+          <stop offset="100%" stop-color="#ffeec4"/>
+        </radialGradient>
+      </defs>
+
+      <!-- 背景装饰 -->
+      <g opacity=".55" fill="#fff">
+        <circle cx="70" cy="90" r="5"/><circle cx="530" cy="70" r="6"/><circle cx="490" cy="170" r="4"/>
+        <circle cx="105" cy="210" r="4"/><circle cx="555" cy="300" r="5"/><circle cx="45" cy="330" r="4"/>
+      </g>
+      <g fill="#f2a81d" opacity=".5">
+        <path d="M90 140l4 10 10 1-8 7 2 10-8-6-8 6 2-10-8-7 10-1z"/>
+        <path d="M505 225l4 10 10 1-8 7 2 10-8-6-8 6 2-10-8-7 10-1z"/>
+        <path d="M140 60l3 8 8 1-6 5 2 8-7-5-7 5 2-8-6-5 8-1z"/>
+      </g>
+      <ellipse cx="300" cy="592" rx="215" ry="34" fill="var(--floor)" opacity=".55"/>
+      <ellipse id="shadow" cx="300" cy="588" rx="150" ry="24" fill="#b5760d" opacity=".28"/>
+
+      <g id="catRoot">
+        <!-- 尾巴 -->
+        <path id="tail" d="M415 520 Q520 500 505 390" fill="none" stroke="#eda51f" stroke-width="42" stroke-linecap="round"/>
+        <path id="tailStripe" d="M505 390 Q500 360 478 345" fill="none" stroke="#c97f0a" stroke-width="42" stroke-linecap="round" opacity=".55"/>
+
+        <!-- 脚 -->
+        <g id="feet">
+          <ellipse cx="215" cy="578" rx="52" ry="26" fill="url(#fur)"/>
+          <ellipse cx="385" cy="578" rx="52" ry="26" fill="url(#fur)"/>
+          <g stroke="#c97f0a" stroke-width="4" stroke-linecap="round" opacity=".7">
+            <path d="M200 562v12M222 560v13M370 560v13M392 562v12"/>
+          </g>
+          <ellipse cx="215" cy="584" rx="20" ry="11" fill="#ffb3c2"/>
+          <ellipse cx="385" cy="584" rx="20" ry="11" fill="#ffb3c2"/>
+        </g>
+
+        <g id="bodyGroup">
+          <!-- 身体 -->
+          <path data-zone="belly" d="M300 330 C205 330 168 425 172 500 C175 560 225 592 300 592 C375 592 425 560 428 500 C432 425 395 330 300 330Z" fill="url(#fur)"/>
+          <ellipse data-zone="belly" cx="300" cy="492" rx="82" ry="88" fill="url(#cream)"/>
+          <!-- 肚子条纹 -->
+          <g stroke="#e09a16" stroke-width="7" stroke-linecap="round" opacity=".65" fill="none">
+            <path d="M205 430q22 8 40 2"/><path d="M200 475q22 8 40 2"/>
+            <path d="M395 430q-22 8-40 2"/><path d="M400 475q-22 8-40 2"/>
+          </g>
+          <!-- 铃铛项圈 -->
+          <path d="M228 368 Q300 402 372 368 L366 392 Q300 424 234 392Z" fill="#58b368"/>
+          <circle cx="300" cy="408" r="17" fill="#ffd23e" stroke="#d99a06" stroke-width="3"/>
+          <path d="M286 412h28" stroke="#d99a06" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="300" cy="419" r="4" fill="#d99a06"/>
+        </g>
+
+        <!-- 左爪 -->
+        <g id="armL">
+          <path d="M205 420 C160 450 148 505 168 540 C182 564 218 562 228 535 C238 505 232 455 228 428Z" fill="url(#fur)"/>
+          <ellipse data-zone="paw" cx="198" cy="540" rx="27" ry="24" fill="url(#fur)"/>
+          <ellipse cx="198" cy="546" rx="13" ry="10" fill="#ffb3c2"/>
+          <g fill="#ffb3c2"><circle cx="178" cy="528" r="6"/><circle cx="198" cy="522" r="6"/><circle cx="218" cy="528" r="6"/></g>
+        </g>
+        <!-- 右爪 -->
+        <g id="armR">
+          <path d="M395 420 C440 450 452 505 432 540 C418 564 382 562 372 535 C362 505 368 455 372 428Z" fill="url(#fur)"/>
+          <ellipse data-zone="paw" cx="402" cy="540" rx="27" ry="24" fill="url(#fur)"/>
+          <ellipse cx="402" cy="546" rx="13" ry="10" fill="#ffb3c2"/>
+          <g fill="#ffb3c2"><circle cx="382" cy="528" r="6"/><circle cx="402" cy="522" r="6"/><circle cx="422" cy="528" r="6"/></g>
+        </g>
+
+        <!-- 头 -->
+        <g id="headGroup">
+          <g id="earL">
+            <path data-zone="head" d="M205 190 L168 78 Q166 58 186 68 L282 118 Q240 160 205 190Z" fill="url(#fur)"/>
+            <path d="M205 168 L186 96 L254 130 Q228 152 205 168Z" fill="#ffb3c2"/>
+          </g>
+          <g id="earR">
+            <path data-zone="head" d="M395 190 L432 78 Q434 58 414 68 L318 118 Q360 160 395 190Z" fill="url(#fur)"/>
+            <path d="M395 168 L414 96 L346 130 Q372 152 395 168Z" fill="#ffb3c2"/>
+          </g>
+          <ellipse data-zone="head" cx="300" cy="255" rx="148" ry="128" fill="url(#fur)"/>
+          <!-- 额头条纹 -->
+          <g stroke="#e09a16" stroke-width="8" stroke-linecap="round" opacity=".7">
+            <path d="M300 138v34"/><path d="M258 146l8 30"/><path d="M342 146l-8 30"/>
+          </g>
+          <!-- 五角星发夹（天选标志） -->
+          <g id="starClip">
+            <path d="M408 128l13 30 32 3-24 21 7 31-28-17-28 17 7-31-24-21 32-3z"
+                  fill="#ffd23e" stroke="#58b368" stroke-width="5" stroke-linejoin="round"/>
+            <circle cx="408" cy="168" r="6" fill="#58b368"/>
+          </g>
+
+          <g id="faceGroup">
+            <!-- 腮红 -->
+            <ellipse id="blushL" cx="196" cy="300" rx="26" ry="14" fill="#ff9eb5" opacity=".55"/>
+            <ellipse id="blushR" cx="404" cy="300" rx="26" ry="14" fill="#ff9eb5" opacity=".55"/>
+            <!-- 眼睛 -->
+            <g id="eyeL">
+              <ellipse cx="238" cy="255" rx="27" ry="32" fill="#fff"/>
+              <g class="pupil"><circle cx="238" cy="258" r="17" fill="#4a2c0a"/><circle cx="244" cy="250" r="6" fill="#fff"/><circle cx="231" cy="266" r="3.5" fill="#fff" opacity=".85"/></g>
+            </g>
+            <g id="eyeR">
+              <ellipse cx="362" cy="255" rx="27" ry="32" fill="#fff"/>
+              <g class="pupil"><circle cx="362" cy="258" r="17" fill="#4a2c0a"/><circle cx="368" cy="250" r="6" fill="#fff"/><circle cx="355" cy="266" r="3.5" fill="#fff" opacity=".85"/></g>
+            </g>
+            <path id="happyL" d="M214 258 Q238 232 262 258" fill="none" stroke="#4a2c0a" stroke-width="8" stroke-linecap="round" opacity="0"/>
+            <path id="happyR" d="M338 258 Q362 232 386 258" fill="none" stroke="#4a2c0a" stroke-width="8" stroke-linecap="round" opacity="0"/>
+            <!-- 眉毛 -->
+            <path id="browL" d="M216 208 Q238 198 260 208" fill="none" stroke="#c97f0a" stroke-width="6" stroke-linecap="round"/>
+            <path id="browR" d="M340 208 Q362 198 384 208" fill="none" stroke="#c97f0a" stroke-width="6" stroke-linecap="round"/>
+            <!-- 鼻子嘴巴 -->
+            <g id="muzzle">
+              <path d="M288 292 Q300 284 312 292 Q306 304 300 304 Q294 304 288 292Z" fill="#ff7d9c"/>
+              <path id="mouth" d="M300 304 Q300 318 284 318 Q270 318 268 306 M300 304 Q300 318 316 318 Q330 318 332 306"
+                    fill="none" stroke="#7a4a12" stroke-width="5.5" stroke-linecap="round"/>
+              <ellipse id="mouthOpen" cx="300" cy="322" rx="16" ry="0" fill="#8a3b4d"/>
+              <ellipse id="tongue" cx="300" cy="330" rx="10" ry="0" fill="#ff9eb5"/>
+            </g>
+            <!-- 胡须 -->
+            <g id="whiskers" stroke="#d99a5b" stroke-width="4" stroke-linecap="round" opacity=".8">
+              <path d="M196 292 L128 278"/><path d="M198 310 L132 312"/><path d="M200 326 L142 342"/>
+              <path d="M404 292 L472 278"/><path d="M402 310 L468 312"/><path d="M400 326 L458 342"/>
+            </g>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <div class="hint" id="hint">👆 移动手指 / 鼠标，它会盯着你看 · 点点它的头、肚子、爪子</div>
+  </div>
+
+  <div class="controls">
+    <button id="btnPat" class="primary">🤲 摸摸头</button>
+    <button id="btnFish">🐟 喂小鱼干</button>
+    <button id="btnWave">👋 挥挥爪</button>
+    <button id="btnSpin">🌀 转个圈</button>
+    <button id="btnWand">🪶 逗猫棒</button>
+    <button id="btnSound" aria-pressed="false">🔇 喵叫声</button>
+  </div>
+  <p class="foot">眼睛、鼻子、爪子和尾巴都会跟着你的手指动 · 没人理它时它会自己东张西望</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var stage=document.getElementById('stage'), bubble=document.getElementById('bubble'),
+      hint=document.getElementById('hint'), wand=document.getElementById('wand');
+  var $=function(id){return document.getElementById(id)};
+  var catRoot=$('catRoot'), head=$('headGroup'), face=$('faceGroup'), body=$('bodyGroup'),
+      earL=$('earL'), earR=$('earR'), armL=$('armL'), armR=$('armR'),
+      tail=$('tail'), tailStripe=$('tailStripe'), shadow=$('shadow'),
+      eyeL=$('eyeL'), eyeR=$('eyeR'), happyL=$('happyL'), happyR=$('happyR'),
+      mouthOpen=$('mouthOpen'), tongue=$('tongue'), mouth=$('mouth'),
+      blushL=$('blushL'), blushR=$('blushR'), star=$('starClip'), whiskers=$('whiskers');
+  var pupils=document.querySelectorAll('.pupil');
+
+  var target={x:0,y:0}, cur={x:0,y:0}, earCur={x:0}, pawCur={x:0,y:0};
+  var lastPointer=0, pointerIn=false, wandMode=false, soundOn=false;
+  var affection=0, action=null, actionT=0, blinkT=0, nextBlink=2200, happyUntil=0, chewUntil=0;
+  var idleSeed=Math.random()*1000;
+
+  var lines={
+    pat:["呼噜呼噜…最喜欢被摸头了喵～","嘿嘿，耳朵都要化掉了喵","再摸一下嘛，就一下！","天选猫认证：你的手最温暖喵"],
+    belly:["哈哈哈肚子痒痒的喵！","肚肚是禁区…但你例外喵","咕噜咕噜，肚子在打鼓喵"],
+    paw:["击掌成功！我们是最佳拍档喵 ✋","肉垫软不软？天选品质喵","爪爪给你牵，要负责的哦"],
+    fish:["小鱼干！天选猫的最爱喵！","啊呜啊呜…太香了喵～","吃饱了，今天也能好好工作喵"],
+    wave:["你好你好！我是天选之子喵～","看见你啦，今天也要加油喵！"],
+    spin:["转圈圈～头有点晕喵 @.@","天选猫的华丽转身喵！"],
+    wand:["羽毛！别跑！看我扑喵！","盯——就是现在，扑！","差一点点就抓到了喵！"],
+    idle:["在想今天吃什么喵…","天选猫待机中，耳朵在站岗","你不在的时候我有好好想你喵","喵？刚才是不是有人叫我"]
+  };
+  function say(text){
+    bubble.textContent=text;
+    bubble.classList.add('boing');
+    setTimeout(function(){bubble.classList.remove('boing')},260);
+  }
+  function pick(arr){return arr[Math.floor(Math.random()*arr.length)]}
+  function addAffection(n){
+    affection+=n;
+    $('affNum').textContent=affection;
+    var box=$('affection'); box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop');
+  }
+  function spawnParticles(x,y,chars,count){
+    for(var i=0;i<(count||6);i++){
+      var s=document.createElement('span');
+      s.className='particle'; s.textContent=chars[Math.floor(Math.random()*chars.length)];
+      s.style.left=(x+(Math.random()*90-45))+'px';
+      s.style.top=(y+(Math.random()*30-15))+'px';
+      s.style.fontSize=(16+Math.random()*16)+'px';
+      stage.appendChild(s);
+      setTimeout(function(el){return function(){el.remove()}}(s),1200);
+    }
+  }
+
+  /* ---- 喵叫声（WebAudio 合成） ---- */
+  var audioCtx=null;
+  function meow(pitch){
+    if(!soundOn) return;
+    try{
+      audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+      if(audioCtx.state==='suspended') audioCtx.resume();
+      var t=audioCtx.currentTime, osc=audioCtx.createOscillator(), g=audioCtx.createGain();
+      osc.type='sine';
+      var base=pitch||620;
+      osc.frequency.setValueAtTime(base*0.8,t);
+      osc.frequency.exponentialRampToValueAtTime(base*1.35,t+0.12);
+      osc.frequency.exponentialRampToValueAtTime(base*0.7,t+0.38);
+      g.gain.setValueAtTime(0,t);
+      g.gain.linearRampToValueAtTime(0.16,t+0.06);
+      g.gain.exponentialRampToValueAtTime(0.001,t+0.42);
+      osc.connect(g); g.connect(audioCtx.destination);
+      osc.start(t); osc.stop(t+0.45);
+    }catch(e){}
+  }
+
+  /* ---- 指针跟随 ---- */
+  function onMove(e){
+    var r=stage.getBoundingClientRect();
+    var px=(e.clientX-r.left)/r.width, py=(e.clientY-r.top)/r.height;
+    target.x=Math.max(-1,Math.min(1,(px-0.5)*2.2));
+    target.y=Math.max(-1,Math.min(1,(py-0.42)*2.2));
+    lastPointer=performance.now(); pointerIn=true;
+    hint.style.opacity='0';
+    if(wandMode){
+      wand.style.left=(e.clientX-r.left)+'px';
+      wand.style.top=(e.clientY-r.top)+'px';
+      if(Math.random()<0.006){ say(pick(lines.wand)); startAction('pounce'); }
+    }
+  }
+  stage.addEventListener('pointermove',onMove);
+  stage.addEventListener('pointerdown',function(e){
+    onMove(e);
+    var r=stage.getBoundingClientRect();
+    var x=e.clientX-r.left, y=e.clientY-r.top;
+    var zone=e.target.getAttribute&&e.target.getAttribute('data-zone');
+    if(wandMode){ say(pick(lines.wand)); startAction('pounce'); spawnParticles(x,y,['✨','⭐'],5); return; }
+    if(zone==='head'){ doPat(x,y); }
+    else if(zone==='belly'){ say(pick(lines.belly)); startAction('giggle'); happyUntil=performance.now()+1400; spawnParticles(x,y,['💛','✨'],6); addAffection(1); meow(760); }
+    else if(zone==='paw'){ say(pick(lines.paw)); startAction('wave'); spawnParticles(x,y,['🐾','💛'],6); addAffection(2); meow(700); }
+    else { spawnParticles(x,y,['✨','⭐','💛'],4); meow(640); }
+  });
+  stage.addEventListener('pointerleave',function(){pointerIn=false});
+
+  function doPat(x,y){
+    say(pick(lines.pat)); startAction('pat');
+    happyUntil=performance.now()+1600;
+    var r=stage.getBoundingClientRect();
+    spawnParticles(x||r.width/2,y||r.height*0.3,['💗','💛','✨'],8);
+    addAffection(2); meow(820);
+  }
+  function startAction(name){ action=name; actionT=performance.now(); }
+
+  /* ---- 按钮 ---- */
+  $('btnPat').addEventListener('click',function(){doPat()});
+  $('btnWave').addEventListener('click',function(){say(pick(lines.wave));startAction('wave');addAffection(1);meow(700)});
+  $('btnSpin').addEventListener('click',function(){say(pick(lines.spin));startAction('spin');addAffection(1);meow(560)});
+  $('btnFish').addEventListener('click',function(){
+    var r=stage.getBoundingClientRect();
+    var f=document.createElement('div'); f.className='fish'; f.textContent='🐟';
+    f.style.left=(r.width*0.08)+'px'; f.style.top=(r.height*0.12)+'px';
+    stage.appendChild(f);
+    requestAnimationFrame(function(){
+      f.style.left=(r.width/2-16)+'px'; f.style.top=(r.height*0.44)+'px';
+      f.style.transform='rotate(-30deg) scale(.55)'; f.style.opacity='.9';
+    });
+    setTimeout(function(){
+      f.remove(); say(pick(lines.fish));
+      chewUntil=performance.now()+1800; happyUntil=performance.now()+1800;
+      spawnParticles(r.width/2,r.height*0.42,['💛','✨','🐟'],7);
+      addAffection(3); meow(880);
+    },580);
+  });
+  $('btnWand').addEventListener('click',function(){
+    wandMode=!wandMode;
+    this.classList.toggle('on',wandMode);
+    stage.classList.toggle('wand-on',wandMode);
+    say(wandMode?'逗猫棒模式！晃一晃羽毛试试喵':'羽毛收起来啦，休息一下喵');
+    if(wandMode) meow(900);
+  });
+  $('btnSound').addEventListener('click',function(){
+    soundOn=!soundOn;
+    this.textContent=soundOn?'🔊 喵叫声':'🔇 喵叫声';
+    this.classList.toggle('on',soundOn);
+    this.setAttribute('aria-pressed',soundOn?'true':'false');
+    if(soundOn) meow(720);
+  });
+
+  /* ---- 主循环：弹簧跟随 + 待机动画 ---- */
+  var start=performance.now(), lastIdleSay=0;
+  function frame(now){
+    var t=(now-start)/1000;
+    /* 没人互动时自己东张西望 */
+    if(!pointerIn || now-lastPointer>3500){
+      target.x=Math.sin(t*0.55+idleSeed)*0.75;
+      target.y=Math.sin(t*0.83+idleSeed*2)*0.4-0.05;
+      if(now-lastPointer>14000 && now-lastIdleSay>16000 && lastPointer>0){
+        lastIdleSay=now; say(pick(lines.idle));
+      }
+    }
+    /* 不同部位不同跟随速度，做出 Live2D 的层次感 */
+    cur.x+=(target.x-cur.x)*0.085;
+    cur.y+=(target.y-cur.y)*0.085;
+    earCur.x+=(target.x-earCur.x)*0.045;
+    pawCur.x+=(target.x-pawCur.x)*0.06;
+    pawCur.y+=(target.y-pawCur.y)*0.06;
+
+    var breathe=Math.sin(t*2.1)*0.012;
+    var actX=0,actY=0,actRot=0,actScaleX=1,actScaleY=1,waveRot=0,patSquash=0;
+    if(action){
+      var p=(now-actionT)/1000;
+      if(action==='pat'){ patSquash=Math.sin(Math.min(p/0.9,1)*Math.PI)*0.06; actY=Math.sin(Math.min(p/0.9,1)*Math.PI)*10; if(p>0.9)action=null; }
+      else if(action==='giggle'){ actX=Math.sin(p*26)*5*(1-p/1.1); actScaleY=1+Math.sin(p*20)*0.03*(1-p/1.1); if(p>1.1)action=null; }
+      else if(action==='wave'){ waveRot=Math.sin(p*11)*38*Math.min(1,(2.2-p)); if(p>2.2)action=null; }
+      else if(action==='spin'){ var sp=Math.min(p/1.15,1); actScaleX=Math.cos(sp*Math.PI*2); actY=-Math.sin(sp*Math.PI)*46; if(p>1.15)action=null; }
+      else if(action==='pounce'){ var pp=Math.min(p/0.75,1); actY=-Math.sin(pp*Math.PI)*58; actX=cur.x*Math.sin(pp*Math.PI)*44; actRot=cur.x*Math.sin(pp*Math.PI)*10; if(p>0.75)action=null; }
+    }
+
+    /* 头：平移+歪头；脸部视差更大；瞳孔最灵敏 */
+    head.setAttribute('transform','translate('+(cur.x*16+actX*0.4)+' '+(cur.y*11+actY*0.5+patSquash*40)+') rotate('+(cur.x*6.5)+' 300 300) scale(1 '+(1-patSquash)+')');
+    face.setAttribute('transform','translate('+(cur.x*9)+' '+(cur.y*6)+')');
+    for(var i=0;i<pupils.length;i++){
+      pupils[i].setAttribute('transform','translate('+(cur.x*10)+' '+(cur.y*8)+')');
+    }
+    earL.setAttribute('transform','rotate('+(-earCur.x*9+Math.sin(t*1.7)*2.2)+' 215 175)');
+    earR.setAttribute('transform','rotate('+(-earCur.x*9-Math.sin(t*1.7+1)*2.2)+' 385 175)');
+    star.setAttribute('transform','rotate('+(Math.sin(t*2.4)*7)+' 408 160)');
+    whiskers.setAttribute('transform','translate('+(cur.x*3)+' 0) rotate('+(cur.x*1.6)+' 300 310)');
+
+    /* 身体呼吸+倾斜 */
+    body.setAttribute('transform','translate(300 592) scale('+(1+breathe*0.6)+' '+(1+breathe)+') translate(-300 -592) rotate('+(cur.x*2.2)+' 300 592)');
+
+    /* 爪子朝手指方向伸 */
+    var reachL=-pawCur.x*16 - Math.max(0,-pawCur.y)*13;
+    var reachR=-pawCur.x*16 + Math.max(0,-pawCur.y)*13;
+    armL.setAttribute('transform','rotate('+reachL+' 218 428)');
+    armR.setAttribute('transform','rotate('+(reachR+waveRot)+' 382 428)');
+
+    /* 尾巴：正弦摆动 + 跟随方向 */
+    var sway=Math.sin(t*2.6)*26 + cur.x*30;
+    var tipX=492+sway, tipY=352+Math.cos(t*2.6)*16 - Math.max(0,-cur.y)*22;
+    var midX=528+sway*0.55, midY=452;
+    tail.setAttribute('d','M415 520 Q'+midX+' '+midY+' '+tipX+' '+tipY);
+    tailStripe.setAttribute('d','M'+tipX+' '+tipY+' Q'+(tipX-6+sway*0.2)+' '+(tipY-26)+' '+(tipX-24+sway*0.35)+' '+(tipY-38));
+
+    /* 整体动作 */
+    catRoot.setAttribute('transform','translate('+(300+actX)+' '+(592+actY)+') rotate('+actRot+') scale('+actScaleX+' '+actScaleY+') translate(-300 -592)');
+    var sh=1-Math.max(0,-actY)/160;
+    shadow.setAttribute('rx',150*sh); shadow.setAttribute('opacity',0.28*sh);
+
+    /* 眨眼 / 开心眼 / 咀嚼 */
+    var happy=now<happyUntil;
+    if(now>nextBlink){ blinkT=now; nextBlink=now+1800+Math.random()*2600; }
+    var blinkP=(now-blinkT)/220;
+    var lid=blinkP<1?Math.sin(blinkP*Math.PI):0;
+    var eyeScale=happy?0.12:Math.max(0.08,1-lid*0.92);
+    eyeL.setAttribute('transform','translate(238 255) scale(1 '+eyeScale+') translate(-238 -255)');
+    eyeR.setAttribute('transform','translate(362 255) scale(1 '+eyeScale+') translate(-362 -255)');
+    happyL.setAttribute('opacity',happy?1:0);
+    happyR.setAttribute('opacity',happy?1:0);
+    blushL.setAttribute('opacity',happy?0.95:0.55);
+    blushR.setAttribute('opacity',happy?0.95:0.55);
+
+    var chewing=now<chewUntil;
+    var open=chewing?Math.abs(Math.sin(t*13))*13:(happy?7:0);
+    mouthOpen.setAttribute('ry',open);
+    tongue.setAttribute('ry',open*0.55);
+    mouth.setAttribute('opacity',open>2?0.25:1);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
